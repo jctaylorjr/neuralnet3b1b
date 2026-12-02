@@ -25,7 +25,8 @@ fn main() {
 
     println!("Total weights: {}", i);
 
-    // nn.feed_forward();
+    let input = nn.layers[0].clone();
+    nn.feed_forward(&input);
 
     for layer in &nn.layers {
         println!("Length: {}\nValues: {:?}", layer.len(), layer);
@@ -43,7 +44,7 @@ fn main() {
         println!("Length: {}\nValues: {:?}", bias.len(), bias);
     }
 
-    let mut aasd: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    let aasd: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
     nn.back_propagation(&aasd);
 
     for x in &nn.cost_vector {

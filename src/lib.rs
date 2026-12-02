@@ -30,18 +30,22 @@ impl NeuralNetwork {
 
         // biases, init to 0 and will be adjusted by asymmetry breaking during back propagation
         // https://ai.stackexchange.com/questions/14292/should-the-biases-be-zero-or-randomly-initialised
-        let mut biases: Vec<Vec<f64>> = layer_sizes.iter().map(|size| vec![0.0; *size]).collect();
+        let biases: Vec<Vec<f64>> = layer_sizes.iter().map(|size| vec![0.0; *size]).collect();
 
-        // weights, init to random between 0 and 1 f64
-        let mut weights: Vec<Vec<Vec<f64>>> = layers
+        // weights, one row per neuron in the next layer and one column per neuron in the
+        // previous layer, so weighted_sum can take one dot product per row (z = W·a + b).
+        // Random in ±sqrt(6 / (inputs + outputs)) (Xavier initialization). Between 0 and 1,
+        // 784 inputs push every z far out where the sigmoid is flat and its slope is ~0.
+        let weights: Vec<Vec<Vec<f64>>> = layers
             .iter()
             .map(|l| l.len())
             .zip(layer_sizes.iter())
             .map(|(pre_layer, next_layer)| {
-                (0..pre_layer)
+                let limit = (6.0 / (pre_layer + next_layer) as f64).sqrt();
+                (0..*next_layer)
                     .map(|_| {
-                        (0..*next_layer)
-                            .map(|_| rand::random_range(0.0..=1.0))
+                        (0..pre_layer)
+                            .map(|_| rand::random_range(-limit..=limit))
                             .collect()
                     })
                     .collect()
@@ -85,14 +89,11 @@ impl NeuralNetwork {
     // }
 
     pub fn feed_forward(&mut self, input_values: &Vec<f64>) {
-        // pub fn feed_forward(&mut self, input_layer: Vec<f64>) {
-        let weights = self.weights.clone();
-        let mut layers = self.layers.clone();
-        let biases = self.biases.clone();
         self.layers[0] = input_values.clone();
-        for i in 0..layers.len() - 1 {
-            let z = weighted_sum(&weights[i], &layers[i], &biases[i]);
-            layers[i + 1] = z.iter().map(|product| sigmoid(*product)).collect();
+        self.z_values.clear();
+        for i in 0..self.layers.len() - 1 {
+            let z = weighted_sum(&self.weights[i], &self.layers[i], &self.biases[i]);
+            self.layers[i + 1] = z.iter().map(|product| sigmoid(*product)).collect();
             self.z_values.push(z);
         }
     }
@@ -101,7 +102,7 @@ impl NeuralNetwork {
         // http://neuralnetworksanddeeplearning.com/chap2.html
         // BP1, delta is da/dz * dC/da (which is sigma'(z) * 2(a-y) in video, and delta used by article 3b1b used)
         // output error of final layer deltaL
-        let mut delta = self
+        let delta: Vec<f64> = self
             .layers
             .last()
             .unwrap()
@@ -112,21 +113,7 @@ impl NeuralNetwork {
             .map(|(cost, z)| cost * sigmoid_derivative(*z))
             .collect();
 
-        let mut example_activations = self.layers.clone().iter().rev();
-        let mut example_bias = self.biases.clone().iter().rev();
-        let mut example_weight = self.weights.clone().iter().rev();
-
-        example_bias = delta;
-        example_weight =
-
-        // Adjusting weights
-        let len = self.layers.len();
-        for i in (1..len - 1).rev() {
-            // Implementation for adjusting weights
-        }
-
-        // Adjusting biases
-        // self.cost = cost;
+        // TODO: BP2 to BP4, walking back through the layers
         self.cost_vector = delta;
     }
 }
@@ -152,7 +139,7 @@ fn sigmoid_derivative(x: f64) -> f64 {
 
 fn sigmoid(x: f64) -> f64 {
     // https://calculus.subwiki.org/wiki/Logistic_function
-    1.0 / (1.0 + std::f64::consts::E.powf(x))
+    1.0 / (1.0 + (-x).exp())
 }
 
 fn cost(actual: &[f64], expected: &[f64]) -> f64 {
@@ -228,7 +215,9 @@ mod tests {
     #[test]
     fn test_sigmoid() {
         assert_eq!(sigmoid(0.0), 0.5);
-        assert_eq!(sigmoid(1.0), 1.0 / (1.0 + std::f64::consts::E));
+        assert_eq!(sigmoid(1.0), 1.0 / (1.0 + (-1.0f64).exp()));
+        assert!(sigmoid(10.0) > 0.9999);
+        assert!(sigmoid(-10.0) < 0.0001);
     }
 
     #[test]
