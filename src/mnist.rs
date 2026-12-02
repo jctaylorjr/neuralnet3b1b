@@ -63,6 +63,7 @@ pub fn parse(image_file: &[u8], label_file: &[u8]) -> io::Result<Vec<Sample>> {
     }
 
     Ok(images
+        .iter()
         .zip(labels)
         .map(|(pixels, &label)| Sample {
             input: pixels.iter().map(|&p| f64::from(p) / 255.0).collect(),
@@ -71,7 +72,7 @@ pub fn parse(image_file: &[u8], label_file: &[u8]) -> io::Result<Vec<Sample>> {
         .collect())
 }
 
-fn parse_images(bytes: &[u8]) -> io::Result<std::slice::ChunksExact<'_, u8>> {
+fn parse_images(bytes: &[u8]) -> io::Result<&[[u8; PIXELS]]> {
     check_magic(bytes, IMAGES_MAGIC, "image")?;
     let count = header_value(bytes, 1)?;
     let (rows, columns) = (header_value(bytes, 2)?, header_value(bytes, 3)?);
@@ -87,7 +88,9 @@ fn parse_images(bytes: &[u8]) -> io::Result<std::slice::ChunksExact<'_, u8>> {
             pixels.len()
         )));
     }
-    Ok(pixels.chunks_exact(PIXELS))
+    // The length check above means no bytes are left over.
+    let (images, _) = pixels.as_chunks::<PIXELS>();
+    Ok(images)
 }
 
 fn parse_labels(bytes: &[u8]) -> io::Result<&[u8]> {

@@ -52,7 +52,7 @@ This is a 4, but the network read it as a 0:
 
 ## Run it
 
-You need [Rust](https://www.rust-lang.org/tools/install) 1.85 or newer.
+You need [Rust](https://www.rust-lang.org/tools/install) 1.88 or newer.
 
 ```sh
 git clone https://github.com/jctaylorjr/neuralnet3b1b
